@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  createdAt         DateTime           @default(now())
+  sessions          ChatSession[]
+  memories          Memory[]
+  teams             Team[]
+  tasks             Task[]
+  managerSettings   ManagerSettings?
+  workspaceSettings WorkspaceSettings?
+}
+
+model ManagerSettings {
+  userId    String   @id
+  provider  String?
+  model     String?
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model WorkspaceSettings {
+  userId                     String   @id
+  maxModelSteps              Int      @default(8)
+  maxRuntimeSeconds          Int      @default(600)
+  maxTokens                  Int      @default(12000)
+  telegramBotTokenCiphertext String?
+  telegramSecretCiphertext   String?
+  telegramAllowedChatId      String?
+  telegramEnabled            Boolean  @default(false)
+  updatedAt                  DateTime @updatedAt
+  user                       User     @relation(fields: [userId], references: [id])
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime      @default(now())
+  messages  ChatMessage[]
+  memories  Memory[]
+  user      User          @relation(fields: [userId], references: [id])
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  role      String
+  content   String
+  taskId    String?
+  createdAt DateTime    @default(now())
+  session   ChatSession @relation(fields: [sessionId], references: [id])
+}
+
+model Memory {
+  id         String       @id @default(cuid())
+  userId     String
+  scope      String
+  sessionId  String?
+  content    String
+  source     String       @default("learned")
+  confidence Float        @default(1)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session    ChatSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scope, sessionId, createdAt])
+}
+
+model Team {
+  id       String  @id @default(cuid())
+  userId   String
+  name     String
+  category String
+  skills   Json    @default("[]")
+  agents   Agent[]
+  user     User    @relation(fields: [userId], references: [id])
+}
+
+model Agent {
+  id           String    @id @default(cuid())
+  teamId       String
+  name         String
+  role         String
+  enabled      Boolean   @default(true)
+  provider     String
+  model        String
+  instructions String    @default("")
+  capabilities Json
+  allowedTools Json
+  team         Team      @relation(fields: [teamId], references: [id])
+  runs         TaskRun[]
+}
+
+model ProviderConnection {
+  id               String  @id @default(cuid())
+  userId           String
+  provider         String
+  secretCiphertext String?
+  envKey           String?
+  config           Json
+  enabled          Boolean @default(true)
+}
+
+model Task {
+  id              String      @id
+  userId          String
+  sessionId       String?
+  status          String
+  request         String
+  assignedAgentId String?
+  routingReason   String
+  idempotencyKey  String      @unique
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id])
+  runs            TaskRun[]
+  events          TaskEvent[]
+  approvals       Approval[]
+  artifacts       Artifact[]
+}
+
+model TaskRun {
+  id         String    @id @default(cuid())
+  taskId     String
+  agentId    String
+  provider   String
+  model      String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  result     Json?
+  task       Task      @relation(fields: [taskId], references: [id])
+  agent      Agent     @relation(fields: [agentId], references: [id])
+}
+
+model TaskEvent {
+  id        String   @id @default(cuid())
+  taskId    String
+  type      String
+  message   String
+  data      Json?
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id])
+}
+
+model Approval {
+  id        String    @id @default(cuid())
+  taskId    String
+  action    String
+  target    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  task      Task      @relation(fields: [taskId], references: [id])
+}
+
+model Artifact {
+  id      String @id @default(cuid())
+  taskId  String
+  name    String
+  kind    String
+  content String
+  task    Task   @relation(fields: [taskId], references: [id])
+}

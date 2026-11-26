@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.next-dev/
+.next-prod/
+dist/
+.env
+.env.*
+!.env.example
+.nano-runner/
+.cache/
+coverage/
+*.tsbuildinfo
+.DS_Store
+*.log
